@@ -1,5 +1,8 @@
 #include "ES3C28P.h"
 #include <Wire.h>
+#ifdef ENABLE_TELNET
+  #include <TelnetStream.h>
+#endif
 
 ES3C28P::ES3C28P() {}
 
@@ -50,6 +53,9 @@ void ES3C28P::setRotation(uint8_t rotation) {
     }
   }
 }
+uint8_t ES3C28P::getRotation() const {
+  return rotation_;
+}
 
 void ES3C28P::begin() {
   initLcd();
@@ -58,6 +64,8 @@ void ES3C28P::begin() {
 
   initTouch();
   initLvglTouch();
+
+  setBrightness(255); // Default to 100% brightness at startup
 
   last_tick_ms_ = millis();
 }
@@ -85,6 +93,11 @@ void ES3C28P::setBrightness(uint8_t brightness) {
 #else
   ledcWrite(LCD_BL_PWM_CH, brightness);
 #endif
+  brightness_ = brightness;
+}
+
+uint8_t ES3C28P::getBrightness() const {
+  return brightness_;
 }
 
 void ES3C28P::initLcd() {
@@ -298,4 +311,46 @@ void ES3C28P::initLvglTouch() {
   touch_indev_ = lv_indev_create();
   lv_indev_set_type(touch_indev_, LV_INDEV_TYPE_POINTER);
   lv_indev_set_read_cb(touch_indev_, touchReadCallback);
+}
+
+void ES3C28P::goToDeepSleep() {
+    setBrightness(0);
+
+    // Configure the ESP32 to wake up on a touch event (FT6336 INT pin goes LOW)
+    esp_sleep_enable_ext0_wakeup(GPIO_NUM_17, 0);
+    
+    // Start deep sleep
+    esp_deep_sleep_start();
+}
+
+void ES3C28P::goToLightSleep() {
+
+    // Configure the ESP32 to wake up on a touch event (FT6336 INT pin goes LOW)
+    esp_sleep_enable_ext0_wakeup(GPIO_NUM_17, 0);
+    
+    // Turn off LCD and backlight
+    uint8_t currentBrightness = getBrightness();
+    setBrightness(0);
+
+    // Disconnect Serial port because it will die in sleep
+    #ifdef ENABLE_TELNET
+      TelnetStream.flush();
+      TelnetStream.stop();
+    #endif            
+    Serial.end();
+
+    // Start light sleep (RAM stays active, execution pauses here until woken up)
+    esp_light_sleep_start();
+    
+    // Re-enable serial port
+    Serial.begin(115200);
+    #ifdef ENABLE_TELNET
+      TelnetStream.begin();      
+    #endif            
+
+    setBrightness(currentBrightness);
+}
+
+bool ES3C28P::wokeUpFromDeepSleep() {
+    return esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT0;
 }

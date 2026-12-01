@@ -131,7 +131,7 @@ class ES3C28P {
      * @returns The value corresponding to the current orientation of the
      * display. See setRotation() for the meaning of possible return values.
      */
-    uint8_t getRotation() const { return rotation_; }
+    uint8_t getRotation() const;
 
     /**
      * @brief Sets the brightness of the LCD backlight
@@ -145,11 +145,30 @@ class ES3C28P {
      * @returns A value between 0 and 255 corresponding to the current brightness
      * of the LCD backlight
      */
-    uint8_t getBrightness() const { return brightness_; }
+    uint8_t getBrightness() const;
 
     static constexpr uint32_t LCD_BL_PIN = 45;
     static constexpr uint32_t DISP_HOR_RES = 240;
     static constexpr uint32_t DISP_VER_RES = 320;
+
+    /**
+     * @brief Instructs the ESP32 to go into deep sleep mode. The device will wake 
+     * up and boot up when the user touches the touchscreen.
+     */
+    void goToDeepSleep();
+
+    /**
+     * @brief Instructs the ESP32 to go into light sleep mode. The device will wake 
+     * up and resume execution where it left off when the user touches the touchscreen.
+     */
+    void goToLightSleep();
+
+    /**
+     * @brief Checks if the device woke up from deep sleep. Useful for restoring the 
+     * state of the UI and other objects after a deep sleep wakeup.
+     * @returns true if the device woke up from deep sleep, false otherwise
+     */
+    bool wokeUpFromDeepSleep();
 
   private:
     ES3C28P();
