@@ -1,8 +1,6 @@
 #include "ES3C28P.h"
 #include <Wire.h>
-#ifdef ENABLE_TELNET
-  #include <TelnetStream.h>
-#endif
+
 
 ES3C28P::ES3C28P() {}
 
@@ -53,6 +51,7 @@ void ES3C28P::setRotation(uint8_t rotation) {
     }
   }
 }
+
 uint8_t ES3C28P::getRotation() const {
   return rotation_;
 }
@@ -75,6 +74,27 @@ void ES3C28P::loop() {
   lv_tick_inc(now - last_tick_ms_);
   last_tick_ms_ = now;
   lv_timer_handler();
+
+  bool deepSleepReady  = (deepSleepTimeout > 0) && (inactivityMillis() > deepSleepTimeout);
+  bool lightSleepReady = (lightSleepTimeout > 0) && (inactivityMillis() > lightSleepTimeout);
+
+  if(deepSleepReady || lightSleepReady) {
+    if(!sleepNotifyCallback || sleepNotifyCallback()) { // Check that we are allowed to go to sleep
+        if(deepSleepReady) {
+            goToDeepSleep(); // Does not return
+        } else {
+            goToLightSleep();
+            lastTouchMillis = millis(); // Prevent immediate re-trigger on wake
+        }
+    } else {
+        // Sleep vetoed; back off until next timeout interval
+        lastTouchMillis = millis();
+    }
+  }
+}
+
+uint32_t ES3C28P::inactivityMillis() const {
+  return millis() - lastTouchMillis;
 }
 
 void ES3C28P::initBacklight() {
@@ -102,11 +122,14 @@ uint8_t ES3C28P::getBrightness() const {
 
 void ES3C28P::initLcd() {
   tft_.init();
+  tft_.setSwapBytes(true);
   applyPanelInitCommands();
   tft_.fillScreen(TFT_BLACK);
 }
 
 void ES3C28P::applyPanelInitCommands() {
+  tft_.startWrite();
+
   tft_.writecommand(static_cast<uint8_t>(0xCF));
   tft_.writedata(static_cast<uint8_t>(0x00));
   tft_.writedata(static_cast<uint8_t>(0xC1));
@@ -192,22 +215,30 @@ void ES3C28P::applyPanelInitCommands() {
   }
 
   tft_.writecommand(static_cast<uint8_t>(0x11));
+  tft_.endWrite();
   delay(120);
+
+  tft_.startWrite();
   tft_.writecommand(static_cast<uint8_t>(0x29));
+  tft_.endWrite();
 }
 
 void ES3C28P::initLvglDisplay() {
   lv_init();
 
-  void *buffer =
-      heap_caps_malloc(DRAW_BUF_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  // Allocate TWO buffers in DMA-capable internal RAM
+  void *buf1 = heap_caps_malloc(DRAW_BUF_BYTES, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+  void *buf2 = heap_caps_malloc(DRAW_BUF_BYTES, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+
   display_ = lv_display_create(DISP_HOR_RES, DISP_VER_RES);
   lv_display_set_color_format(display_, LV_COLOR_FORMAT_RGB565);
   lv_display_set_flush_cb(display_, flushCallback);
+  
+  // Pass both buf1 and buf2
   lv_display_set_buffers(
       display_,
-      buffer,
-      nullptr,
+      buf1,
+      buf2,
       DRAW_BUF_BYTES,
       LV_DISPLAY_RENDER_MODE_PARTIAL);
 }
@@ -227,7 +258,7 @@ void ES3C28P::flushCallback(lv_display_t *display,
   TFT_eSPI &tft = instance_->tft_;
   tft.startWrite();
   tft.setAddrWindow(area->x1, area->y1, width, height);
-  tft.pushColors(buffer16, width * height, true);
+  tft.pushPixels(buffer16, width * height);
   tft.endWrite();
 
   lv_display_flush_ready(display);
@@ -302,9 +333,13 @@ void ES3C28P::touchReadCallback(lv_indev_t *indev, lv_indev_data_t *data) {
     data->point.x = constrain(mapped_x, 0, board.tft_.width() - 1);
     data->point.y = constrain(mapped_y, 0, board.tft_.height() - 1);
     data->state = LV_INDEV_STATE_PRESSED;
+    
+    // Reset inactivity timeout
+    instance_->lastTouchMillis = millis();
+
   } else {
     data->state = LV_INDEV_STATE_RELEASED;
-  }
+  }  
 }
 
 void ES3C28P::initLvglTouch() {
@@ -332,25 +367,34 @@ void ES3C28P::goToLightSleep() {
     uint8_t currentBrightness = getBrightness();
     setBrightness(0);
 
-    // Disconnect Serial port because it will die in sleep
-    #ifdef ENABLE_TELNET
-      TelnetStream.flush();
-      TelnetStream.stop();
-    #endif            
-    Serial.end();
-
     // Start light sleep (RAM stays active, execution pauses here until woken up)
-    esp_light_sleep_start();
+    esp_light_sleep_start();    
     
-    // Re-enable serial port
-    Serial.begin(115200);
-    #ifdef ENABLE_TELNET
-      TelnetStream.begin();      
-    #endif            
-
+    // Restore brightness after waking up
     setBrightness(currentBrightness);
+
+    // Notify that we woke up from light sleep
+    if(lightSleepWakeNotifyCallback) {
+        lightSleepWakeNotifyCallback();
+    }
 }
 
 bool ES3C28P::wokeUpFromDeepSleep() {
     return esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT0;
+}
+
+void ES3C28P::setLightSleepTimeout(uint32_t timeoutMillis) {
+    lightSleepTimeout = timeoutMillis;
+}
+
+void ES3C28P::setDeepSleepTimeout(uint32_t timeoutMillis) {
+    deepSleepTimeout = timeoutMillis;
+}
+
+void ES3C28P::setSleepNotifyCallback(std::function<bool()> callback) {
+    sleepNotifyCallback = callback;    
+}
+
+void ES3C28P::setLightSleepWakeNofifyCallback(std::function<void()> callback) {
+    lightSleepWakeNotifyCallback = callback;
 }

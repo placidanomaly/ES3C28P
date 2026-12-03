@@ -138,7 +138,7 @@ class ES3C28P {
      * @param[in] brightness A value of 0 (backlight turned OFF) to 255
      * (100% intensity) 
      */
-    void setBrightness(uint8_t brightness); // 0 (off) to 255 (full brightness)
+    void setBrightness(uint8_t brightness);
 
     /**
      * @brief Returns the current backlight brightness setting
@@ -158,10 +158,30 @@ class ES3C28P {
     void goToDeepSleep();
 
     /**
+     * @brief Sets a callback function that will be called just before the device
+     * goes into deep sleep mode. This is useful for saving state to non-volatile
+     * memory so it can be restored after waking up from deep sleep. The function
+     * should return true to allow going to deep sleep, or false to cancel going 
+     * to deep sleep and reset the sleep timeout.
+     * @param[in] callback A pointer to a function that takes no arguments and
+     * returns void. This function will be called just before the device goes
+     * into deep sleep mode.
+     */
+    void setSleepNotifyCallback(std::function<bool()> callback);
+
+    /**
      * @brief Instructs the ESP32 to go into light sleep mode. The device will wake 
      * up and resume execution where it left off when the user touches the touchscreen.
      */
     void goToLightSleep();
+
+    /**
+     * @brief Sets a callback function that will be called when the device wakes up from light sleep.
+     * @param[in] callback A pointer to a function that takes no arguments and returns void. This 
+     * function will be called when the device wakes up from light sleep. It can be used to manage
+     * things that die in light sleep, such as the Serial port or network connections.
+     */
+    void setLightSleepWakeNofifyCallback(std::function<void()> callback);
 
     /**
      * @brief Checks if the device woke up from deep sleep. Useful for restoring the 
@@ -170,10 +190,26 @@ class ES3C28P {
      */
     bool wokeUpFromDeepSleep();
 
+    /**
+     * @brief Sets the sleep timeout for the device. The device will go to light or
+     * deep sleep after the specified timeout of inactivity (no touchscreen events).
+     * @details The timeout is reset whenever the user touches the touchscreen.
+     * @param[in] timeoutMillis The timeout in milliseconds. Set to 0 to disable the timeout. 
+     * The default is 0 (disabled).
+     */
+    void setLightSleepTimeout(uint32_t timeoutMillis);
+    void setDeepSleepTimeout(uint32_t timeoutMillis);
+
+    /**
+     * @brief Returns the amount of time (in milliseconds) since the last touchscreen event.
+     * @returns The inactivity time in milliseconds.
+     */
+    uint32_t inactivityMillis() const;
+
   private:
     ES3C28P();
 
-    static constexpr uint32_t BUF_LINES = 20;
+    static constexpr uint32_t BUF_LINES = 80; //20;
     static constexpr size_t DRAW_BUF_BYTES =
         DISP_HOR_RES * BUF_LINES * sizeof(lv_color_t);
 
@@ -192,6 +228,12 @@ class ES3C28P {
     uint32_t last_tick_ms_ = 0;
     uint8_t rotation_ = 0;
     uint8_t brightness_ = 255;
+
+    uint32_t lastTouchMillis = 0;
+    uint32_t lightSleepTimeout = 0;
+    uint32_t deepSleepTimeout = 0;
+    std::function<bool()> sleepNotifyCallback = nullptr;
+    std::function<void()> lightSleepWakeNotifyCallback = nullptr;
 
     inline static ES3C28P *instance_ = nullptr;
 
