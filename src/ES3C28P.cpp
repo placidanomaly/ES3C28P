@@ -391,7 +391,7 @@ void ES3C28P::setDeepSleepTimeout(uint32_t timeoutMillis) {
     deepSleepTimeout = timeoutMillis;
 }
 
-void ES3C28P::setSleepNotifyCallback(std::function<bool()> callback) {
+void ES3C28P::setSleepNotifyCallback(std::function<bool(ES3C28P::SleepMode)> callback) {
     sleepNotifyCallback = callback;    
 }
 

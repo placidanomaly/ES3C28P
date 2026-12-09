@@ -240,7 +240,7 @@ class ES3C28P {
     uint32_t lastTouchMillis = 0;
     uint32_t lightSleepTimeout = 0;
     uint32_t deepSleepTimeout = 0;
-    std::function<bool()> sleepNotifyCallback = nullptr;
+    std::function<bool(SleepMode)> sleepNotifyCallback = nullptr;
     std::function<void()> lightSleepWakeNotifyCallback = nullptr;
 
     inline static ES3C28P *instance_ = nullptr;
