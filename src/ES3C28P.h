@@ -159,15 +159,23 @@ class ES3C28P {
 
     /**
      * @brief Sets a callback function that will be called just before the device
-     * goes into deep sleep mode. This is useful for saving state to non-volatile
-     * memory so it can be restored after waking up from deep sleep. The function
-     * should return true to allow going to deep sleep, or false to cancel going 
-     * to deep sleep and reset the sleep timeout.
+     * goes into light or deep sleep mode and which can veto going to sleep.
+     * @details This function is called when the inactivity timeout is triggered.
+     * This can be used to save state to non-volatile memory before going to deep
+     * sleep so the state can be restored when the device boots up. It can also
+     * be used to veto going to sleep and reset the inactivity timeout.
      * @param[in] callback A pointer to a function that takes no arguments and
      * returns void. This function will be called just before the device goes
      * into deep sleep mode.
+     * 
+     * The callback function receives an argument indicating whether the device
+     * is about to go to DEEP or LIGHT sleep. The callback function must return
+     * true if sleep is allowed or false otherwise, in which case the inactivity
+     * timeout will be reset.
      */
-    void setSleepNotifyCallback(std::function<bool()> callback);
+    enum SleepMode { LIGHT, DEEP };
+
+    void setSleepNotifyCallback(std::function<bool(SleepMode)> callback);
 
     /**
      * @brief Instructs the ESP32 to go into light sleep mode. The device will wake 

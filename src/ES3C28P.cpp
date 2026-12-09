@@ -79,7 +79,7 @@ void ES3C28P::loop() {
   bool lightSleepReady = (lightSleepTimeout > 0) && (inactivityMillis() > lightSleepTimeout);
 
   if(deepSleepReady || lightSleepReady) {
-    if(!sleepNotifyCallback || sleepNotifyCallback()) { // Check that we are allowed to go to sleep
+    if(!sleepNotifyCallback || sleepNotifyCallback(deepSleepReady ? DEEP : LIGHT)) { // Check that we are allowed to go to sleep
         if(deepSleepReady) {
             goToDeepSleep(); // Does not return
         } else {
@@ -87,7 +87,7 @@ void ES3C28P::loop() {
             lastTouchMillis = millis(); // Prevent immediate re-trigger on wake
         }
     } else {
-        // Sleep vetoed; back off until next timeout interval
+        // Sleep vetoed. Back off until next timeout interval.
         lastTouchMillis = millis();
     }
   }
@@ -367,7 +367,7 @@ void ES3C28P::goToLightSleep() {
     uint8_t currentBrightness = getBrightness();
     setBrightness(0);
 
-    // Start light sleep (RAM stays active, execution pauses here until woken up)
+    // Start light sleep (RAM stays active, execution pauses here until woken up)    
     esp_light_sleep_start();    
     
     // Restore brightness after waking up
