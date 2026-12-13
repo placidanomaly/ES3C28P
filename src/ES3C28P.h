@@ -77,8 +77,13 @@ lib_deps =
 
 class ES3C28P {
   public:
+<<<<<<< HEAD
     static constexpr uint32_t DISP_HOR_RES = TFT_WIDTH;
     static constexpr uint32_t DISP_VER_RES = TFT_HEIGHT;
+=======
+    static constexpr uint32_t DISP_HOR_RES = 240;
+    static constexpr uint32_t DISP_VER_RES = 320;
+>>>>>>> b51efadf71e2d149e5a9ed2c96a78d3851674c6a
 
     // Touchscreen GPIO pin assignment and I2C address
     static constexpr uint8_t  TP_SDA_PIN = 16;
