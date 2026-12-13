@@ -343,10 +343,10 @@ void ES3C28P::touchReadCallback(lv_indev_t *indev, lv_indev_data_t *data) {
 }
 
 void ES3C28P::initLvglTouch() {
-  touch_indev_ = lv_indev_create();
-  lv_indev_set_type(touch_indev_, LV_INDEV_TYPE_POINTER);
-  lv_indev_set_read_cb(touch_indev_, touchReadCallback);
-}
+    touch_indev_ = lv_indev_create();
+    lv_indev_set_type(touch_indev_, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(touch_indev_, touchReadCallback);
+}  
 
 void ES3C28P::goToDeepSleep() {
     setBrightness(0);

@@ -4,17 +4,17 @@ ES3C28P is a compact ESP32-S3-based development board sold on AliExpress featuri
 
 ![ES3C28P](./assets/ES3C28P.png)
 
-The vendor-supplied documentation for this board is cryptic and suggests dropping replacement files into standard Arduino libraries, which should be avoided. This library provides a clean alternative without modifying any third-party library files. It configures the ILI9341 LCD with `TFT_eSPI`, initializes **LVGL 9.6**, and registers the FT6336 touchscreen as an LVGL input device.
+The [vendor-supplied documentation](https://www.lcdwiki.com/res/ES3C28P/ES3C28P_ES2N28P_Specification_V1.0.pdf) for this board is cryptic and suggests dropping replacement files into standard Arduino libraries, which should really be avoided. This library provides a clean alternative without modifying any third-party library files. It configures the ILI9341 LCD with `TFT_eSPI`, initializes **LVGL 9.6**, and registers the FT6336 touchscreen as an LVGL input device. It supports all 4 possible screen orientations and has logic to put the device to light or deep sleep after a configurable amout of time of touchscreen inactivity.
 
-The repo for this library where `README.md` can be viewed fully formatted is [here](https://github.com/placidanomaly/ES3C28P).
+The repo for this library is [here](https://github.com/placidanomaly/ES3C28P).
 
 ## Features
 
-The library provides an easy way to set up LVGL 9.6 on the ES3C28P device including support for the LCD rendering, screen orientation, backlight intensity, and touchscreen events. The details of the API are documented in Doxygen comments in [ES3C28P.h](src/ES3C28P.cpp).
+The library provides an easy way to set up LVGL 9.6 on the ES3C28P device including support for the LCD rendering, screen orientation, backlight intensity, and touchscreen events. The details of the API are documented in Doxygen comments in [ES3C28P.h](src/ES3C28P.h).
 
-No special helper functions are needed to access the exposed UART or I2C pins on the back of the board—you can use standard Arduino `Serial` and `Wire` libraries directly.
+No special helper functions are needed to access the exposed UART or I2C pins on the back of the board—you can use standard Arduino `Serial` and `Wire` libraries directly using the pin assignment constants defined in the [header file](src/ES3C28P.h).
 
-The board also includes a speaker output, battery input, and microphone input. While there are no immediate plans to implement drivers for these peripherals, pull requests to add them are welcome.
+The board also includes a speaker output, battery input, and microphone input. While there are no immediate plans to implement helper functions for those peripherals, pull requests to add them are welcome.
 
 ## Arduino IDE Settings
 
@@ -34,10 +34,10 @@ Compiling sketches for this board requires the following settings under the **To
 
 ### Arduino IDE
 
-1. Open the Arduino IDE **Library Manager**, search for **ES3C28P**, and install it (along with its dependencies, `TFT_eSPI` and `lvgl`).
-2. Copy the `build_opt.h` file from this library's `examples/basic` folder into the same directory as your `.ino` sketch file.
+1. Open the Arduino IDE **Library Manager**, search for **ES3C28P**, and install it in your library.
+2. Copy the [`build_opt.h`](examples/basic/build_opt.h) file from this library's `examples/basic` folder into the same directory as your `.ino` sketch file.
 
-Arduino IDE 2.x uses `build_opt.h` to pass compiler flags directly to `TFT_eSPI` and `LVGL` without editing library source files. It must contain the following directives (see comments in `es3c28p.h` for details):
+Arduino IDE 2.x uses `build_opt.h` to pass compiler flags directly to `TFT_eSPI` and `LVGL` without editing library source files. It must contain the following definitions (see comments in `[es3c28p.h](src/ES3C28P.h)` for details):
 
 ```text
 -DUSER_SETUP_LOADED=1
@@ -55,7 +55,7 @@ Arduino IDE 2.x uses `build_opt.h` to pass compiler flags directly to `TFT_eSPI`
 -DTFT_BACKLIGHT_ON=HIGH
 -DTFT_INVERSION_ON=1
 -DUSE_HSPI_PORT=1
--DSPI_FREQUENCY=27000000
+-DSPI_FREQUENCY=80000000 // Note: manufacturer examples use 27MHz, but 80MHz works fine
 -DSPI_READ_FREQUENCY=16000000
 ```
 
@@ -80,7 +80,7 @@ void setup() {
 
   board->begin();
 
-Serial.println("Board initialized");
+  Serial.println("Board initialized");
 }
 
 void loop() {
@@ -88,6 +88,9 @@ void loop() {
   vTaskDelay(pdMS_TO_TICKS(5));
 }
 ```
+
+[IMPORTANT!]
+It is necessary to call ES3C28P::loop() from your program's main loop in order to process touchscreen events. Failure to do so will result in an non-responsive touchscreen. All the other functions will continue to work normally.
 
 ## Examples
 
@@ -109,11 +112,11 @@ Open the `examples_platformio/basic` folder in VS Code with the PlatformIO exten
 
 ## Future Improvements
 
-Contributions and pull requests are welcome for the following features:
+Contributions and pull requests are welcome. Suggestions for improvement include:
 
-- Full initialization and control of all onboard peripherals
-- Light and Deep Sleep power management
-- Speaker (I2S) and microphone support
+- Speaker (I2S) and microphone helper functions
+- SD-Card helper functions
+- Helper functions to control onboard LED blinking
 
 ## Contact Information
 
