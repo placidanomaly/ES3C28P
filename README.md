@@ -89,8 +89,7 @@ void loop() {
 }
 ```
 
-[IMPORTANT!]
-It is necessary to call ES3C28P::loop() from your program's main loop in order to process touchscreen events. Failure to do so will result in an non-responsive touchscreen. All the other functions will continue to work normally.
+> **IMPORTANT**: It is necessary to call ES3C28P::loop() from your program's main loop in order to process touchscreen events. Failure to do so will result in an non-responsive touchscreen. All the other functions will continue to work normally.
 
 ## Examples
 
