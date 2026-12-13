@@ -77,6 +77,55 @@ lib_deps =
 
 class ES3C28P {
   public:
+    static constexpr uint32_t DISP_HOR_RES = 240;
+    static constexpr uint32_t DISP_VER_RES = 320;
+
+    // Touchscreen GPIO pin assignment and I2C address
+    static constexpr uint8_t  TP_SDA_PIN = 16;
+    static constexpr uint8_t  TP_SCL_PIN = 15;
+    static constexpr uint8_t  TP_RST_PIN = 18;
+    static constexpr uint8_t  TP_INT_PIN = 17;    
+    static constexpr uint8_t  FT6336_ADDR = 0x38;
+
+    // LCD pins & PWM
+    static constexpr uint8_t  LCD_CS          = 10;
+    static constexpr uint8_t  LCD_SPI_MOSI    = 11;
+    static constexpr uint8_t  LCD_SPI_SCK     = 12;
+    static constexpr uint8_t  LCD_SPI_MISO    = 13;
+    static constexpr uint8_t  LCD_DC_RS       = 46;    
+    static constexpr uint8_t  LCD_BL_PIN      = 45;
+    static constexpr uint32_t LCD_BL_PWM_FREQ = 5000;
+    static constexpr uint8_t  LCD_BL_PWM_RES  = 8; // 8-bit (0-255)
+    static constexpr uint8_t  LCD_BL_PWM_CH   = 0; // Used only on Core 2.x
+
+    // USB & UART
+    static constexpr uint8_t  UART_TX0         = 43;
+    static constexpr uint8_t  UART_RX0         = 44;
+    static constexpr uint8_t  USB_DPLUS        = 20;
+    static constexpr uint8_t  USB_DMINUS       = 19;
+ 
+    // Audio
+    static constexpr uint8_t  AUDIO_ENABLE     = 1;
+    static constexpr uint8_t  I2S_MCLK         = 4;
+    static constexpr uint8_t  I2S_SCK          = 5;
+    static constexpr uint8_t  I2S_DOUT         = 6;
+    static constexpr uint8_t  I2S_CHANNEL      = 7;
+    static constexpr uint8_t  I2S_DIN          = 8;
+    static constexpr uint8_t  CODEC_SDA        = 16; // Shared with TS_SDA_PIN
+    static constexpr uint8_t  CODEC_SCL        = 15; // Shared with TS_SCL_PIN
+
+    // SD Card
+    static constexpr uint8_t  SDIO_SCK         = 38;
+    static constexpr uint8_t  SDIO_CMD         = 40;
+    static constexpr uint8_t  SDIO_DATA0       = 39;
+    static constexpr uint8_t  SDIO_DATA1       = 41;
+    static constexpr uint8_t  SDIO_DATA2       = 48;
+    static constexpr uint8_t  SDIO_DATA3       = 47;
+    
+    // Board LED and BOOT button
+    static constexpr uint8_t  BOARD_LED        = 42;
+    static constexpr uint8_t  BTN_BOOT         = 0;
+
     /**
      * @brief Returns a reference to a singleton of the ES3C28P
      * @details Because there can only be a single ES3C28P board in any
@@ -147,13 +196,28 @@ class ES3C28P {
      */
     uint8_t getBrightness() const;
 
-    static constexpr uint32_t LCD_BL_PIN = 45;
-    static constexpr uint32_t DISP_HOR_RES = 240;
-    static constexpr uint32_t DISP_VER_RES = 320;
+    /**
+     * @brief Sets the color of the onboard LED to a 24-bit RGB value. Set 
+     * (0, 0, 0) to turn it off     
+     * @param[in] r Red component of the RGB color (0-255)
+     * @param[in] g Green component of the RGB color (0-255)
+     * @param[in] b Ble component of the RGB color (0-255)
+     * 
+     */
+    inline void setLEDColor(uint8_t r, uint8_t g, uint8_t b) { rgbLedWrite(BOARD_LED, r, g, b); }
 
     /**
-     * @brief Instructs the ESP32 to go into deep sleep mode. The device will wake 
-     * up and boot up when the user touches the touchscreen.
+     * @brief Sets the color of the onboard LED to the 24-bit RGB value specified
+     * @param[in] rgb A 24-bit value representing the color to use
+     */
+    inline void setLEDColor(uint32_t rgb) { rgbLedWrite(BOARD_LED, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF); } 
+
+    /**
+     * @brief Instructs the ESP32 to go into deep sleep mode and to wake up on touch
+     * @details The device will shut itself off and will never return from this 
+     * function call. When touched, it will power up and boot up. 
+     * 
+     * See wokeUpFromDeepSleep().
      */
     void goToDeepSleep();
 
@@ -220,15 +284,6 @@ class ES3C28P {
     static constexpr uint32_t BUF_LINES = 80; //20;
     static constexpr size_t DRAW_BUF_BYTES =
         DISP_HOR_RES * BUF_LINES * sizeof(lv_color_t);
-
-    static constexpr int TP_SDA_PIN = 16;
-    static constexpr int TP_SCL_PIN = 15;
-    static constexpr int TP_RST_PIN = 18;
-    static constexpr int TP_INT_PIN = 17;
-    static constexpr uint8_t FT6336_ADDR = 0x38;
-    static constexpr uint32_t LCD_BL_PWM_FREQ = 5000;
-    static constexpr uint8_t  LCD_BL_PWM_RES  = 8; // 8-bit (0-255)
-    static constexpr uint8_t  LCD_BL_PWM_CH   = 0; // Used only on Core 2.x
 
     TFT_eSPI tft_;
     lv_display_t *display_ = nullptr;

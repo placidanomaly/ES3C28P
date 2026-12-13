@@ -4,7 +4,7 @@ ES3C28P is a compact ESP32-S3-based development board sold on AliExpress featuri
 
 ![ES3C28P](./assets/ES3C28P.png)
 
-The vendor-supplied documentation for this board is cryptic and suggests dropping replacement files into standard Arduino libraries, which should be avoided. This library provides a clean alternative without modifying any third-party library files. It configures the ILI9341 LCD with `TFT_eSPI`, initializes **LVGL 9.6**, and registers the FT6336 touchscreen as an LVGL input device.
+The vendor-supplied documentation for this board is cryptic and suggests dropping replacement files into standard Arduino libraries, which should be avoided. This library provides a clean alternative without modifying any third-party library files. It configures the ILI9341 LCD with `TFT_eSPI`, initializes **LVGL 9.6**, and registers the FT6336 touchscreen as an LVGL input device. It supports all 4 possible screen orientations and has logic to put the device to light or deep sleep after a configurable amout of time of touchscreen inactivity.
 
 The repo for this library where `README.md` can be viewed fully formatted is [here](https://github.com/placidanomaly/ES3C28P).
 
@@ -80,7 +80,7 @@ void setup() {
 
   board->begin();
 
-Serial.println("Board initialized");
+  Serial.println("Board initialized");
 }
 
 void loop() {
@@ -112,8 +112,9 @@ Open the `examples_platformio/basic` folder in VS Code with the PlatformIO exten
 Contributions and pull requests are welcome for the following features:
 
 - Full initialization and control of all onboard peripherals
-- Light and Deep Sleep power management
 - Speaker (I2S) and microphone support
+- SD-Card functionality
+- Onboard LED helper functions to control color, blinking, etc.
 
 ## Contact Information
 
