@@ -6,11 +6,11 @@ ES3C28P is a compact ESP32-S3R8-based development board sold on AliExpress featu
 
 The [vendor-supplied documentation](https://www.lcdwiki.com/res/ES3C28P/ES3C28P_ES2N28P_Specification_V1.0.pdf) for this board is cryptic and suggests dropping replacement files into standard Arduino libraries, which should really be avoided. This library provides a clean alternative without modifying any third-party library files. It configures the ILI9341 LCD with `TFT_eSPI`, initializes **LVGL 9.6**, and registers the FT6336 touchscreen as an LVGL input device. It supports all 4 possible screen orientations and has logic to put the device to light or deep sleep after a configurable amout of time of touchscreen inactivity.
 
-The repo for this library is [here](https://github.com/placidanomaly/ES3C28P).
+In case you're not reading this on GitHub, the repo for this library is [here](https://github.com/placidanomaly/ES3C28P).
 
 ## Features
 
-The library provides an easy way to set up LVGL 9.6 on the ES3C28P device including support for the LCD rendering, screen orientation, backlight intensity, and touchscreen events. The details of the API are documented in Doxygen comments in [ES3C28P.h](src/ES3C28P.h).
+The library provides an easy way to set up LVGL 9.6 on the ES3C28P device including support for the LCD rendering, screen orientation, backlight intensity, on-board LED color, and touchscreen events. The details of the API are documented in Doxygen comments in [ES3C28P.h](src/ES3C28P.h).
 
 No special helper functions are needed to access the exposed UART or I2C pins on the back of the board—you can use standard Arduino `Serial` and `Wire` libraries directly using the pin assignment constants defined in the [header file](src/ES3C28P.h).
 
