@@ -1,6 +1,6 @@
 # ES3C28P
 
-ES3C28P is a compact ESP32-S3-based development board sold on AliExpress featuring a 2.8" SPI LCD display (ILI9341) and a capacitive touchscreen (FT6336).
+ES3C28P is a compact ESP32-S3R8-based development board sold on AliExpress featuring a 2.8" SPI LCD display (ILI9341) and a capacitive touchscreen (FT6336).
 
 ![ES3C28P](./assets/ES3C28P.png)
 
