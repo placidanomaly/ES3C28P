@@ -10,7 +10,7 @@ In case you're not reading this on GitHub, the repo for this library is [here](h
 
 ## Features
 
-The library provides an easy way to set up LVGL 9.6 on the ES3C28P device including support for the LCD rendering, screen orientation, backlight intensity, on-board LED color, and touchscreen events. The details of the API are documented in Doxygen comments in [ES3C28P.h](src/ES3C28P.h).
+The library provides an easy way to set up LVGL 9.6 on the ES3C28P device including support for the LCD rendering, screen orientation, backlight intensity, on-board LED color, and touchscreen events. The details of the API are documented in Doxygen comments in [ES3C28P.h](src/ES3C28P.h) and the [Doxygen documentation](https://placidanomaly.github.io/ES3C28P/classES3C28P.html).
 
 No special helper functions are needed to access the exposed UART or I2C pins on the back of the board—you can use standard Arduino `Serial` and `Wire` libraries directly using the pin assignment constants defined in the [header file](src/ES3C28P.h).
 
