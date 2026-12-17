@@ -1,24 +1,22 @@
 #pragma once
 
-// The TFT_eSPI library relies on preprocessor flags at compile time to match
-// the display hardware on the ES3C28P.
-//
-// PlatformIO:
-//   Add the build_flags and lib_deps below to your platformio.ini file.
-//
-// Arduino IDE (2.x or newer):
-//   1. Copy build_opt.h from one of this library's example folders into
-//      your sketch folder (the same folder as your .ino file).
-//   2. Set Tools > PSRAM to "OPI PSRAM".
-//   3. Set Tools > USB CDC On Boot to "Enabled" (for Type-C Serial output).
-/*
-build_flags =
+/**
+ * The TFT_eSPI and LVGL libraries need to be configured through several
+ * build flags in order for the device to work properly. Under Arduino IDE,
+ * the parameters are defined in a build_opt.h file while PlatformIO relies
+ * on flags defined in platformio.ini.
+ *
+ * PlatformIO Configuration
+ * ------------------------
+ *   Add the build_flags and lib_deps below to your platformio.ini file.
+ 
+ build_flags =
   ; USB Type-C Serial support
   -D ARDUINO_USB_MODE=1
   -D ARDUINO_USB_CDC_ON_BOOT=1
-  ; We're fine with the default lv_conf.h from LVGL 9.6. REMOVE THIS LINE
-  ; if you want to customize LVGL by including a custom lv_conf.h header
-  ; in the compilation
+  ; We're fine with the default lv_conf.h from LVGL 9.6. REMOVE THE LINE
+  ; after this comment if you want to customize LVGL by including a 
+  ; custom lv_conf.h header in the compilation
   -D LV_CONF_SKIP
   ; TFT_eSPI hardware configuration
   -D USER_SETUP_LOADED=1
@@ -38,17 +36,37 @@ build_flags =
   -D SPI_FREQUENCY=27000000
   -D SPI_READ_FREQUENCY=16000000
   ; Optional: uncomment if drawing text directly via TFT_eSPI instead of LVGL
+  ; in order to activate a couple of fonts
   ; -D LOAD_GLCD=1
   ; -D LOAD_FONT2=1
 
 lib_deps =
   bodmer/TFT_eSPI
   lvgl/lvgl @ ^9.6.0
+
+
+ * Arduino IDE (2.x or newer)
+ * --------------------------
+ *   1. Copy build_opt.h from one of this library's example folders into
+ *      your sketch folder (the same folder as your .ino file). Arduino IDE
+ *      will pick it up during compilation
+ * 
+ *   2. Set the following options in the Tools menu:
+ *      - Board: ESP32S3 Dev Module
+ *      - USB CDC On Boot: Enabled
+ *      - CPU Frequency: 240MHz (WiFi)
+ *      - Flash Mode: DIO 80MHz
+ *      - Flash Size: 16MB (128Mb)
+ *      - Partition Scheme: Huge APP (3MB No OTA/1MB SPIFFS)
+ *      - Upload Mode: UART0 / Hardware CDC
+ *      - Upload Speed: 921600
+ *      - USB Mode: Hardware CDC and JTAG
+ * 
 */
 
 #if !defined(USER_SETUP_LOADED)
   #ifdef PLATFORMIO
-    #error "ES3C28P requires TFT_eSPI build flags. Add the required build_flags to platformio.ini (PlatformIO). See esp32_2.8.h for details."
+    #error "ES3C28P requires TFT_eSPI build flags. Add the required build_flags to platformio.ini (PlatformIO). See ES3C28P.h for details."
   #else
     #error "ES3C28P requires TFT_eSPI build flags. Copy build_opt.h from one of the library's example programs to your sketch folder."
   #endif
@@ -66,6 +84,8 @@ lib_deps =
 #pragma GCC diagnostic pop
 
 #include <lvgl.h>
+#include <cstdint>
+#include <functional>
 
 #ifndef TFT_WIDTH
   #define TFT_WIDTH 240
@@ -74,6 +94,73 @@ lib_deps =
 #ifndef TFT_HEIGHT
   #define TFT_HEIGHT 320
 #endif
+
+struct RgbColor {
+    uint8_t r, g, b;    
+    
+    constexpr RgbColor(uint8_t r, uint8_t g, uint8_t b) : r(r), g(g), b(b) {}
+    constexpr RgbColor(uint32_t rgb) 
+      : r(static_cast<uint8_t>((rgb >> 16) & 0xFF)),
+        g(static_cast<uint8_t>((rgb >> 8) & 0xFF)),
+        b(static_cast<uint8_t>(rgb & 0xFF)) {}
+    
+    constexpr operator uint32_t() const { 
+        return (static_cast<uint32_t>(r) << 16) | 
+               (static_cast<uint32_t>(g) << 8)  | 
+                static_cast<uint32_t>(b); 
+    }
+
+    // 1. RgbColor == RgbColor
+    friend constexpr bool operator==(const RgbColor& lhs, const RgbColor& rhs) {
+        return lhs.r == rhs.r && lhs.g == rhs.g && lhs.b == rhs.b;
+    }
+
+    // 2. RgbColor == uint32_t
+    friend constexpr bool operator==(const RgbColor& color, uint32_t hex) {
+        return static_cast<uint32_t>(color) == (hex & 0x00FFFFFF);
+    }
+
+    // 3. uint32_t == RgbColor
+    friend constexpr bool operator==(uint32_t hex, const RgbColor& color) {
+        return color == hex;
+    }
+
+    // Inequality (!=) operators required for C++17 (harmless in C++20)
+    friend constexpr bool operator!=(const RgbColor& lhs, const RgbColor& rhs) {
+        return !(lhs == rhs);
+    }
+    friend constexpr bool operator!=(const RgbColor& color, uint32_t hex) {
+        return !(color == hex);
+    }
+    friend constexpr bool operator!=(uint32_t hex, const RgbColor& color) {
+        return !(color == hex);
+    }
+
+    // C++17 does not allow members of its own type to be initialized inside
+    // the struct body, so the declarations are here, but the definitions are
+    // outside the struct.
+    static const RgbColor Black, White, Red, Lime, Blue, Yellow, Cyan, Magenta,
+                          Silver, Gray, Maroon, Olive, Green, Purple, Teal, Navy,
+                          Orange, DarkOrange, Gold, Coral, Salmon, Crimson, Pink,
+                          HotPink, Indigo, Violet, Turquoise, SkyBlue, Brown, DarkGray;
+};
+
+inline constexpr RgbColor 
+  RgbColor::Black{0x000000},      RgbColor::White{0xFFFFFF},
+  RgbColor::Red{0xFF0000},        RgbColor::Lime{0x00FF00},
+  RgbColor::Blue{0x0000FF},       RgbColor::Yellow{0xFFFF00},
+  RgbColor::Cyan{0x00FFFF},       RgbColor::Magenta{0xFF00FF},
+  RgbColor::Silver{0xC0C0C0},     RgbColor::Gray{0x808080},
+  RgbColor::Maroon{0x800000},     RgbColor::Olive{0x808000},
+  RgbColor::Green{0x008000},      RgbColor::Purple{0x800080},
+  RgbColor::Teal{0x008080},       RgbColor::Navy{0x000080},
+  RgbColor::Orange{0xFFA500},     RgbColor::DarkOrange{0xFF8C00},
+  RgbColor::Gold{0xFFD700},       RgbColor::Coral{0xFF7F50},
+  RgbColor::Salmon{0xFA8072},     RgbColor::Crimson{0xDC143C},
+  RgbColor::Pink{0xFFC0CB},       RgbColor::HotPink{0xFF69B4},
+  RgbColor::Indigo{0x4B0082},     RgbColor::Violet{0xEE82EE},
+  RgbColor::Turquoise{0x40E0D0},  RgbColor::SkyBlue{0x87CEEB},
+  RgbColor::Brown{0xA52A2A},      RgbColor::DarkGray{0xA9A9A9};
 
 class ES3C28P {
   public:
@@ -132,11 +219,44 @@ class ES3C28P {
      * given program, the class has to be a singleton. This method
      * takes care of creating the first instance of the ES3C28P object and,
      * if it already exists, returns a reference to it.
+     * 
+     * Note that no function should be called on this object before setup()
+     * is invoked by the Arduino framework.
+     * 
+     * A typical program would look like this:
+      
+            ES3C28P &board = ES3C28P::getInstance();
+            
+            void setup() {
+              board.begin();
+            }
+            
+            void loop() {
+              board.loop();
+              vTaskDelay(pdMS_TO_TICKS(5));
+            }
+            
      * @return A reference to the singleton ES3C28P object (which can be
      * dereferenced to a pointer with &)
     */
     static ES3C28P &getInstance();
-    
+
+    /**
+     * @brief Prevent copying the singleton object
+     * @details This can happen with a declaration like this:
+     * 
+     *    auto board = ES3C28P::getInstance();
+     * 
+     * where the program will attempt to copy the ES3C28P object instead
+     * of creating a reference to it. The proper way to use the singleton
+     * is to keep a pointer or a reference to it:
+     * 
+     *    ES3C28P &board = ES3C28P::getInstance();   // Recommended
+     *    ES3C28P *board = &ES3C28P::getInstance();  // Not recommended
+     */
+    ES3C28P(const ES3C28P&) = delete;
+    ES3C28P& operator=(const ES3C28P&) = delete;
+
     /**
      * @brief MUST be called by the main program's setup() function
      * @details Initializes the LCD driver chip, the LCD display, the touch 
@@ -197,20 +317,31 @@ class ES3C28P {
     uint8_t getBrightness() const;
 
     /**
-     * @brief Sets the color of the onboard LED to a 24-bit RGB value. Set 
-     * (0, 0, 0) to turn it off     
-     * @param[in] r Red component of the RGB color (0-255)
-     * @param[in] g Green component of the RGB color (0-255)
-     * @param[in] b Ble component of the RGB color (0-255)
+     * @brief Sets the LED color using an RgbColor struct
+     * @details This can be used to set the color using 3 8-bit values for R, G, and B,
+     * or a single 24-bit HTML-like color value:
      * 
+     *    // Using 3 8-bit values
+     *    setLEDColor({64, 128, 32});
+     * 
+     *    // Using a single 24-bit value
+     *    setLEDColor(0x283456);
+     * 
+     *    // Using one of the predefined values
+     *    setLEDColor(RgbColor::Red);
+     * 
+     * @param[in] color An RgbColor struct that can be implicitly instantiated using a list initializer
+     * for RGB values, e.g. {r, g, b}, or a single 24-bit value, e.g. 0x123456.
      */
-    inline void setLEDColor(uint8_t r, uint8_t g, uint8_t b) { rgbLedWrite(BOARD_LED, r, g, b); }
+    inline void setLEDColor(const RgbColor &color) { rgbLedWrite(BOARD_LED, color.r, color.g, color.b); }
 
     /**
-     * @brief Sets the color of the onboard LED to the 24-bit RGB value specified
-     * @param[in] rgb A 24-bit value representing the color to use
+     * @brief Allows setting the RGB LED color without an RgbColor object
+     * @details This is merely to avoid compiler errors in case curly braces are
+     * omitted when calling setLEDColor. It will instantiate an RgbColor object
+     * and call the setLEDColor(RgbColor &) function.
      */
-    inline void setLEDColor(uint32_t rgb) { rgbLedWrite(BOARD_LED, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF); } 
+    inline void setLEDColor(uint8_t r, uint8_t g, uint8_t b) { setLEDColor({r, g, b}); }
 
     /**
      * @brief Instructs the ESP32 to go into deep sleep mode and to wake up on touch
@@ -253,7 +384,7 @@ class ES3C28P {
      * function will be called when the device wakes up from light sleep. It can be used to manage
      * things that die in light sleep, such as the Serial port or network connections.
      */
-    void setLightSleepWakeNofifyCallback(std::function<void()> callback);
+    void setLightSleepWakeNotifyCallback(std::function<void()> callback);
 
     /**
      * @brief Checks if the device woke up from deep sleep. Useful for restoring the 
@@ -297,8 +428,6 @@ class ES3C28P {
     uint32_t deepSleepTimeout = 0;
     std::function<bool(SleepMode)> sleepNotifyCallback = nullptr;
     std::function<void()> lightSleepWakeNotifyCallback = nullptr;
-
-    inline static ES3C28P *instance_ = nullptr;
 
     void initBacklight();
     void initLcd();

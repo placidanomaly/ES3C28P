@@ -5,10 +5,9 @@
 ES3C28P::ES3C28P() {}
 
 ES3C28P &ES3C28P::getInstance() {
-  if(instance_ == nullptr)
-    instance_ = new ES3C28P();
-  
-  return *instance_;
+  static ES3C28P instance;
+
+  return instance;
 }
 
 lv_display_t *ES3C28P::getDisplay() {
@@ -57,6 +56,8 @@ uint8_t ES3C28P::getRotation() const {
 }
 
 void ES3C28P::begin() {
+  lastTouchMillis = millis();
+
   initLcd();
   initBacklight();
   initLvglDisplay();
@@ -73,7 +74,9 @@ void ES3C28P::loop() {
   const uint32_t now = millis();
   lv_tick_inc(now - last_tick_ms_);
   last_tick_ms_ = now;
-  lv_timer_handler();
+
+  // Call the LVGL loop if we were able to create the display
+  if(display_ != nullptr) lv_timer_handler();
 
   bool deepSleepReady  = (deepSleepTimeout > 0) && (inactivityMillis() > deepSleepTimeout);
   bool lightSleepReady = (lightSleepTimeout > 0) && (inactivityMillis() > lightSleepTimeout);
@@ -226,36 +229,50 @@ void ES3C28P::applyPanelInitCommands() {
 void ES3C28P::initLvglDisplay() {
   lv_init();
 
-  // Allocate TWO buffers in DMA-capable internal RAM
-  void *buf1 = heap_caps_malloc(DRAW_BUF_BYTES, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
-  void *buf2 = heap_caps_malloc(DRAW_BUF_BYTES, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+  // Allocate two aligned buffers in DMA-capable internal RAM
+  void *buf1 = heap_caps_aligned_alloc(
+      LV_DRAW_BUF_ALIGN, DRAW_BUF_BYTES, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+  void *buf2 = heap_caps_aligned_alloc(
+      LV_DRAW_BUF_ALIGN, DRAW_BUF_BYTES, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+
+  // Fallback to single-buffered rendering if internal DMA RAM is fragmented
+  if(buf1 == nullptr) {
+    buf1 = heap_caps_aligned_alloc(
+        LV_DRAW_BUF_ALIGN, DRAW_BUF_BYTES / 2, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    buf2 = nullptr;
+  }
+
+  // Exit if we were unable to allocate the memory (although we could attempt
+  // to allocate an even smaller buffer)
+  if(buf1 == nullptr) {
+    ESP_LOGE("ES3C28P", "Failed to allocate LVGL draw buffer in DMA RAM");
+    return;
+  }
 
   display_ = lv_display_create(DISP_HOR_RES, DISP_VER_RES);
   lv_display_set_color_format(display_, LV_COLOR_FORMAT_RGB565);
   lv_display_set_flush_cb(display_, flushCallback);
-  
-  // Pass both buf1 and buf2
+
+  // Pass buf1, buf2 (may be nullptr), and the actual allocated byte size
+  uint32_t actual_buf_bytes = (buf2 != nullptr) ? DRAW_BUF_BYTES : (DRAW_BUF_BYTES / 2);
   lv_display_set_buffers(
       display_,
       buf1,
       buf2,
-      DRAW_BUF_BYTES,
+      actual_buf_bytes,
       LV_DISPLAY_RENDER_MODE_PARTIAL);
 }
 
 void ES3C28P::flushCallback(lv_display_t *display,
                              const lv_area_t *area,
                              uint8_t *pixels) {
-  if (instance_ == nullptr) {
-    lv_display_flush_ready(display);
-    return;
-  }
-
-  uint32_t width = static_cast<uint32_t>(area->x2 - area->x1 + 1);
-  uint32_t height = static_cast<uint32_t>(area->y2 - area->y1 + 1);
+  
+  
+  uint32_t width     = static_cast<uint32_t>(area->x2 - area->x1 + 1);
+  uint32_t height    = static_cast<uint32_t>(area->y2 - area->y1 + 1);
   uint16_t *buffer16 = reinterpret_cast<uint16_t *>(pixels);
 
-  TFT_eSPI &tft = instance_->tft_;
+  TFT_eSPI &tft = getInstance().tft_;
   tft.startWrite();
   tft.setAddrWindow(area->x1, area->y1, width, height);
   tft.pushPixels(buffer16, width * height);
@@ -268,6 +285,12 @@ void ES3C28P::initTouch() {
   pinMode(TP_INT_PIN, INPUT_PULLUP);
   pinMode(TP_RST_PIN, OUTPUT);
 
+  // In case the reset pin was set to hold HIGH during deep sleep,
+  // we disable the hold so the reset pulse will cause the chip
+  // to actually reset
+  gpio_hold_dis(static_cast<gpio_num_t>(TP_RST_PIN));
+
+  // Send reset pulse
   digitalWrite(TP_RST_PIN, LOW);
   delay(10);
   digitalWrite(TP_RST_PIN, HIGH);
@@ -306,8 +329,8 @@ void ES3C28P::touchReadCallback(lv_indev_t *indev, lv_indev_data_t *data) {
   int32_t raw_x = 0;
   int32_t raw_y = 0;
 
-  if (instance_ != nullptr && ES3C28P::getInstance().readTouch(raw_x, raw_y)) {
-    ES3C28P &board = ES3C28P::getInstance();
+  ES3C28P &board = ES3C28P::getInstance();
+  if(board.readTouch(raw_x, raw_y)) {    
     int32_t mapped_x = raw_x;
     int32_t mapped_y = raw_y;
 
@@ -335,7 +358,7 @@ void ES3C28P::touchReadCallback(lv_indev_t *indev, lv_indev_data_t *data) {
     data->state = LV_INDEV_STATE_PRESSED;
     
     // Reset inactivity timeout
-    instance_->lastTouchMillis = millis();
+    board.lastTouchMillis = millis();
 
   } else {
     data->state = LV_INDEV_STATE_RELEASED;
@@ -351,8 +374,14 @@ void ES3C28P::initLvglTouch() {
 void ES3C28P::goToDeepSleep() {
     setBrightness(0);
 
+    // Hold the FT6336 reset pin HIGH during deep sleep so the touch controller
+    // stays out of reset and can trigger the wake interrupt when touched
+    digitalWrite(TP_RST_PIN, HIGH);
+    gpio_hold_en(static_cast<gpio_num_t>(TP_RST_PIN));
+    gpio_deep_sleep_hold_en();
+    
     // Configure the ESP32 to wake up on a touch event (FT6336 INT pin goes LOW)
-    esp_sleep_enable_ext0_wakeup(GPIO_NUM_17, 0);
+    esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(TP_INT_PIN), 0);
     
     // Start deep sleep
     esp_deep_sleep_start();
@@ -361,7 +390,7 @@ void ES3C28P::goToDeepSleep() {
 void ES3C28P::goToLightSleep() {
 
     // Configure the ESP32 to wake up on a touch event (FT6336 INT pin goes LOW)
-    esp_sleep_enable_ext0_wakeup(GPIO_NUM_17, 0);
+    esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(TP_INT_PIN), 0);
     
     // Turn off LCD and backlight
     uint8_t currentBrightness = getBrightness();
@@ -384,10 +413,12 @@ bool ES3C28P::wokeUpFromDeepSleep() {
 }
 
 void ES3C28P::setLightSleepTimeout(uint32_t timeoutMillis) {
+    lastTouchMillis = millis();
     lightSleepTimeout = timeoutMillis;
 }
 
 void ES3C28P::setDeepSleepTimeout(uint32_t timeoutMillis) {
+    lastTouchMillis = millis();
     deepSleepTimeout = timeoutMillis;
 }
 
@@ -395,6 +426,6 @@ void ES3C28P::setSleepNotifyCallback(std::function<bool(ES3C28P::SleepMode)> cal
     sleepNotifyCallback = callback;    
 }
 
-void ES3C28P::setLightSleepWakeNofifyCallback(std::function<void()> callback) {
+void ES3C28P::setLightSleepWakeNotifyCallback(std::function<void()> callback) {
     lightSleepWakeNotifyCallback = callback;
 }

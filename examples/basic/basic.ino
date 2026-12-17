@@ -1,7 +1,7 @@
 #include <ES3C28P.h>
 #include "src/ui/ui.h"
 
-ES3C28P *board = nullptr;
+ES3C28P &board = ES3C28P::getInstance();
  
 // Test UI variables
 lv_obj_t *touch_circle_ = nullptr;
@@ -26,10 +26,10 @@ void screenTouchCallback(lv_event_t *event) {
   int32_t x = point.x - (CIRCLE_SIZE / 2);
   int32_t y = point.y - (CIRCLE_SIZE / 2);
   const int32_t max_x =
-      lv_display_get_horizontal_resolution(board->getDisplay()) -
+      lv_display_get_horizontal_resolution(board.getDisplay()) -
       lv_obj_get_width(touch_circle_);
   const int32_t max_y =
-      lv_display_get_vertical_resolution(board->getDisplay()) -
+      lv_display_get_vertical_resolution(board.getDisplay()) -
       lv_obj_get_height(touch_circle_);
 
   if (x < 0) x = 0;
@@ -63,10 +63,10 @@ void dragCircleCallback(lv_event_t *event) {
   int32_t x = point.x - drag_offset_.x;
   int32_t y = point.y - drag_offset_.y;
   const int32_t max_x =
-      lv_display_get_horizontal_resolution(board->getDisplay()) -
+      lv_display_get_horizontal_resolution(board.getDisplay()) -
       lv_obj_get_width(touch_circle_);
   const int32_t max_y =
-      lv_display_get_vertical_resolution(board->getDisplay()) -
+      lv_display_get_vertical_resolution(board.getDisplay()) -
       lv_obj_get_height(touch_circle_);
 
   if (x < 0) x = 0;
@@ -102,36 +102,28 @@ void createTestUi() {
 }
 
 extern "C" void onBrightnessSliderChanged(lv_event_t * e) {
-  ES3C28P *board = &ES3C28P::getInstance();
-  
-  board->setBrightness(lv_slider_get_value(ui_brightnessSlider));
+  ES3C28P::getInstance().setBrightness(lv_slider_get_value(ui_brightnessSlider));
 }
 
 extern "C" void onScreenLongPress(lv_event_t * e) {
-  ES3C28P *board = &ES3C28P::getInstance();
-  
-  board->setBrightness(255);
+  ES3C28P::getInstance().setBrightness(255);
   lv_slider_set_value(ui_brightnessSlider, 255, LV_ANIM_ON);
 }
 
 extern "C" void onRotateButtonClicked(lv_event_t * e) {
-  ES3C28P *board = &ES3C28P::getInstance();
-
-  board->setRotation(board->getRotation() + 1);
+  ES3C28P::getInstance().setRotation(board.getRotation() + 1);
   ui_init();
   createTestUi();
 }
 
 void setup() {
-  board = &ES3C28P::getInstance();
-
   Serial.begin(115200);
   delay(1000);
   Serial.println("In setup");
 
-  board->begin();
-  board->setRotation(0);
-  board->setBrightness(255); 
+  board.begin();
+  board.setRotation(0);
+  board.setBrightness(255); 
   Serial.println("Board initialized");
 
   ui_init();
@@ -142,6 +134,6 @@ void setup() {
 }
 
 void loop() {
-  board->loop();
+  board.loop();
   vTaskDelay(pdMS_TO_TICKS(5));
 }

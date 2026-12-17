@@ -70,21 +70,19 @@ This is the simplest program that will activate the LCD and enable LVGL function
 ```cpp
 #include <ES3C28P.h>
 
-ES3C28P *board = nullptr;
+ES3C28P &board = ES3C28P::getInstance();
 
 void setup() {
-  board = &ES3C28P::getInstance();
-
   Serial.begin(115200);
   delay(1000);
 
-  board->begin();
+  board.begin();
 
   Serial.println("Board initialized");
 }
 
 void loop() {
-  board->loop();
+  board.loop();
   vTaskDelay(pdMS_TO_TICKS(5));
 }
 ```
