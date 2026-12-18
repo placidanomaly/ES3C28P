@@ -77,7 +77,7 @@ void dragCircleCallback(lv_event_t *event) {
   lv_obj_set_pos(touch_circle_, x, y);
 }
 
-void createTestUi() {
+void createDraggableCircle() {
   lv_obj_t *screen = lv_screen_active();
   lv_obj_set_style_bg_color(screen, lv_color_black(), LV_PART_MAIN);
 
@@ -111,26 +111,24 @@ extern "C" void onScreenLongPress(lv_event_t * e) {
 }
 
 extern "C" void onRotateButtonClicked(lv_event_t * e) {
-  ES3C28P::getInstance().setRotation(board.getRotation() + 1);
-  ui_init();
-  createTestUi();
+  ES3C28P::getInstance().setRotation(board.getRotation() + 1);  
+  createDraggableCircle();
 }
 
-void setup() {  
-
+void setup() {
   Serial.begin(115200);
   delay(1000);
   Serial.println("In setup");
 
   board.begin();
-  board.setRotation(0);
+  board.setRotation(0, false);
   board.setBrightness(255); 
   Serial.println("Board initialized");
 
   ui_init();
   Serial.println("Squareline Studios UI initialized");
 
-  createTestUi();
+  createDraggableCircle();
   Serial.println("Test UI initialized. Setup complete.");
 }
 
