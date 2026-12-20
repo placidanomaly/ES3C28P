@@ -349,7 +349,8 @@ class ES3C28P {
     ES3C28P(const ES3C28P&) = delete;
 
     /**
-     * @brief Deleted copy assignment operator to prevent assigning the singleton instance.
+     * @brief Deleted copy assignment operator to prevent invoking the copy constructor
+     * on the singleton instance, e.g. ES3C28P board& = ES3C28P::getInstance();
      */
     ES3C28P& operator=(const ES3C28P&) = delete;
 
@@ -449,6 +450,10 @@ class ES3C28P {
      * @param[in] callback A callable taking a `SleepMode` (`LIGHT` or `DEEP`) and
      * returning `true` to allow sleep, or `false` to veto sleep and reset the
      * inactivity timeout.
+     * 
+     * Your callback method signature should look like this:
+     * 
+     * `bool mySleepNotificationCallbac(ES3C28P::SleepMode mode);`
      */
     void setSleepNotifyCallback(std::function<bool(SleepMode)> callback);
 
